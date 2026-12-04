@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -190,6 +191,75 @@ func TestNormalize(t *testing.T) {
 	}
 	if money(1234567, "IDR") != "Rp1.234.567" {
 		t.Fatal(money(1234567, "IDR"))
+	}
+}
+
+func TestNormalizeMultiCity(t *testing.T) {
+	w := Watch{Kind: KindMultiCity, Legs: []Leg{
+		{Origin: "cgk", Destination: "dps", Date: future(10)},
+		{Origin: "dps", Destination: "sin", Date: future(15)},
+		{Origin: "sin", Destination: "cgk", Date: future(20)},
+	}}
+	if err := w.Normalize(time.Now()); err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	if w.Legs[0].Origin != "CGK" || w.Legs[1].Destination != "SIN" {
+		t.Fatalf("legs not uppercased: %+v", w.Legs)
+	}
+	if w.Origin != "" || w.DepartDate != "" {
+		t.Fatalf("single-flight fields should be cleared: %+v", w)
+	}
+	if !strings.Contains(w.DefaultLabel(), "CGK → DPS → SIN → CGK") {
+		t.Fatalf("bad label: %s", w.DefaultLabel())
+	}
+	if w.Expired(time.Now()) {
+		t.Fatal("should not be expired")
+	}
+
+	tooFew := Watch{Kind: KindMultiCity, Legs: []Leg{{Origin: "CGK", Destination: "DPS", Date: future(5)}}}
+	if tooFew.Normalize(time.Now()) == nil {
+		t.Fatal("want error: minimal 2 rute")
+	}
+	outOfOrder := Watch{Kind: KindMultiCity, Legs: []Leg{
+		{Origin: "CGK", Destination: "DPS", Date: future(10)},
+		{Origin: "DPS", Destination: "SIN", Date: future(5)},
+	}}
+	if outOfOrder.Normalize(time.Now()) == nil {
+		t.Fatal("want error: tanggal harus urut")
+	}
+	badCode := Watch{Kind: KindMultiCity, Legs: []Leg{
+		{Origin: "CGK,HLP", Destination: "DPS", Date: future(5)},
+		{Origin: "DPS", Destination: "SIN", Date: future(10)},
+	}}
+	if badCode.Normalize(time.Now()) == nil {
+		t.Fatal("want error: kode bandara rute harus satu kode IATA")
+	}
+}
+
+func TestSerpAPIMultiCityParams(t *testing.T) {
+	var gotParams url.Values
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotParams = r.URL.Query()
+		w.Write([]byte(flightsJSON))
+	}))
+	defer ts.Close()
+	s := &SerpAPI{Key: "k", Client: ts.Client(), BaseURL: ts.URL}
+	watch := Watch{Kind: KindMultiCity, Adults: 2, Cabin: 1, Currency: "IDR", Legs: []Leg{
+		{Origin: "CGK", Destination: "DPS", Date: "2027-02-27"},
+		{Origin: "DPS", Destination: "SIN", Date: "2027-03-01"},
+	}}
+	if _, err := s.Search(context.Background(), watch); err != nil {
+		t.Fatal(err)
+	}
+	if gotParams.Get("type") != "3" {
+		t.Fatalf("want type=3, got %v", gotParams)
+	}
+	var legs []mcLeg
+	if err := json.Unmarshal([]byte(gotParams.Get("multi_city_json")), &legs); err != nil {
+		t.Fatal(err)
+	}
+	if len(legs) != 2 || legs[0].DepartureID != "CGK" || legs[1].ArrivalID != "SIN" {
+		t.Fatalf("bad legs: %+v", legs)
 	}
 }
 

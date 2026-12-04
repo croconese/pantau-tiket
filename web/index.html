@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pantau Tiket — tiket pesawat & hotel termurah</title>
 <script src="chart.umd.js"></script>
+<script src="airports.js"></script>
 <style>
 :root{
   --bg:#f5f3ee; --card:#fff; --ink:#1d2421; --muted:#6b736f; --line:#e6e2d9;
@@ -80,6 +81,22 @@ a{color:var(--brand)}
 .ota{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:99px;text-decoration:none;font-size:13px;background:#fff}
 .ota:hover{border-color:var(--brand);background:var(--brand-2)}
 a.btn{text-decoration:none;display:inline-block}
+.triptype{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:14px;gap:2px}
+.triptype label{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500;padding:7px 14px;border-radius:8px;cursor:pointer;margin:0}
+.triptype label.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.triptype input{width:auto;position:absolute;opacity:0;pointer-events:none}
+.legs{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.legrow{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;background:var(--bg);padding:10px;border-radius:12px}
+.legrow label{margin:0}
+@media(max-width:620px){.legrow{grid-template-columns:1fr 1fr}}
+.leg-no{font-size:12px;color:var(--muted);font-weight:600;align-self:center;padding-bottom:9px}
+.ac-wrap{position:relative}
+.ac-box{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;max-height:230px;overflow-y:auto;box-shadow:var(--shadow);z-index:30}
+.ac-item{padding:8px 11px;cursor:pointer;font-size:13px;display:flex;gap:6px;align-items:baseline}
+.ac-item b{color:var(--brand);font-variant-numeric:tabular-nums}
+.ac-item:hover,.ac-item.hi{background:var(--brand-2)}
+.ac-empty{padding:8px 11px;font-size:12px;color:var(--muted)}
+.sorts{margin-left:auto}
 </style>
 </head>
 <body>
@@ -95,13 +112,29 @@ a.btn{text-decoration:none;display:inline-block}
       <button type="button" data-kind="hotel">🏨 Hotel</button>
     </div>
     <form id="form" autocomplete="off">
-      <div class="grid" id="f-flight">
-        <label>Dari (kode bandara)<input name="origin" placeholder="CGK" maxlength="23" required></label>
-        <label>Ke (kode bandara)<input name="destination" placeholder="JED" maxlength="23" required></label>
-        <label>Berangkat<input type="date" name="depart_date" required></label>
-        <label>Pulang (opsional)<input type="date" name="return_date"></label>
-        <label>Penumpang<input type="number" name="adults" min="1" max="9" value="1"></label>
-        <label>Kelas<select name="cabin"><option value="1">Ekonomi</option><option value="2">Premium ekonomi</option><option value="3">Bisnis</option><option value="4">First</option></select></label>
+      <div id="f-flight">
+        <div class="triptype" id="triptype">
+          <label class="on"><input type="radio" name="triptype" value="return" checked>Pulang-pergi</label>
+          <label><input type="radio" name="triptype" value="oneway">Sekali jalan</label>
+          <label><input type="radio" name="triptype" value="multicity">Multi-kota</label>
+        </div>
+        <div class="grid" id="f-flight-single">
+          <label>Dari (kode bandara)<input name="origin" placeholder="CGK" maxlength="23" autocomplete="off" data-ac-multi="1" required></label>
+          <label>Ke (kode bandara)<input name="destination" placeholder="JED" maxlength="23" autocomplete="off" data-ac-multi="1" required></label>
+          <label>Berangkat<input type="date" name="depart_date" required></label>
+          <label id="return-field">Pulang<input type="date" name="return_date"></label>
+          <label>Penumpang<input type="number" name="adults" min="1" max="9" value="1"></label>
+          <label>Kelas<select name="cabin"><option value="1">Ekonomi</option><option value="2">Premium ekonomi</option><option value="3">Bisnis</option><option value="4">First</option></select></label>
+        </div>
+        <div class="hidden" id="f-multicity">
+          <div class="legs" id="legs"></div>
+          <button type="button" class="btn ghost" id="add-leg">+ Tambah rute</button>
+          <p class="hint">Tiap rute adalah satu penerbangan ke kota berbeda, urut berdasarkan tanggal. Minimal 2 rute, maksimal 6.</p>
+          <div class="grid" style="margin-top:12px">
+            <label>Penumpang<input type="number" name="adults_mc" min="1" max="9" value="1"></label>
+            <label>Kelas<select name="cabin_mc"><option value="1">Ekonomi</option><option value="2">Premium ekonomi</option><option value="3">Bisnis</option><option value="4">First</option></select></label>
+          </div>
+        </div>
       </div>
       <div class="grid hidden" id="f-hotel">
         <label class="span2">Nama hotel atau kota<input name="hotel_query" placeholder="mis. Swissotel Makkah, atau: hotel dekat Masjidil Haram"></label>
@@ -144,7 +177,10 @@ a.btn{text-decoration:none;display:inline-block}
     <h2>Pantauan & riwayat pencarian
       <div class="filters" id="filters">
         <button class="on" data-f="all">Semua</button><button data-f="notify">🔔 Reminder aktif</button>
-        <button data-f="flight">Pesawat</button><button data-f="hotel">Hotel</button><button data-f="inactive">Selesai</button>
+        <button data-f="flight">Pesawat</button><button data-f="multicity">Multi-kota</button><button data-f="hotel">Hotel</button><button data-f="inactive">Selesai</button>
+      </div>
+      <div class="filters sorts" id="sorts">
+        <button class="on" data-s="recent">Terbaru</button><button data-s="cheap">Termurah</button>
       </div>
     </h2>
     <div class="scroll"><table>
@@ -172,12 +208,45 @@ const fmtTime = t => t ? new Date(t).toLocaleString('id-ID',{day:'numeric',month
 const ago = t => { if(!t) return 'belum'; const m=Math.round((Date.now()-new Date(t))/60000); return m<1?'baru saja':m<60?m+' mnt lalu':m<1440?Math.round(m/60)+' jam lalu':Math.round(m/1440)+' hari lalu'; };
 const pct = (a,b) => (a&&b) ? (a-b)/b*100 : null;
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
+const kindIcon = k => k==='hotel' ? '🏨' : k==='multicity' ? '🧭' : '✈️';
+
+// ---------- pemilih kode bandara (dropdown, bukan ketik bebas) ----------
+function airportLabel(a){ return `${a.city}${a.city!==a.name?' · '+a.name:''}`; }
+function attachAirportPicker(input){
+  if(input.dataset.acReady) return; input.dataset.acReady = '1';
+  const wrap = document.createElement('div'); wrap.className = 'ac-wrap';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const box = document.createElement('div'); box.className = 'ac-box hidden'; wrap.appendChild(box);
+  const multi = input.dataset.acMulti === '1'; // true = boleh beberapa kode dipisah koma (field origin utama)
+  const fragment = () => { const v = input.value; if(!multi) return v; const i = v.lastIndexOf(','); return i<0 ? v : v.slice(i+1); };
+  const setFragment = code => { if(!multi){ input.value = code; return; } const v = input.value, i = v.lastIndexOf(','); input.value = (i<0?'':v.slice(0,i+1)) + code; };
+  function render(){
+    const frag = fragment().trim().toUpperCase();
+    if(!frag){ box.classList.add('hidden'); box.innerHTML=''; return; }
+    const starts = AIRPORTS.filter(a => a.code.startsWith(frag));
+    const contains = AIRPORTS.filter(a => !a.code.startsWith(frag) && (a.city.toUpperCase().includes(frag) || a.name.toUpperCase().includes(frag)));
+    const matches = starts.concat(contains).slice(0, 8);
+    if(!matches.length){ box.innerHTML = '<div class="ac-empty">Tidak ada bandara cocok — kode akan dipakai apa adanya</div>'; box.classList.remove('hidden'); return; }
+    box.innerHTML = matches.map(a => `<div class="ac-item" data-code="${a.code}"><b>${esc(a.code)}</b><span>${esc(airportLabel(a))}</span></div>`).join('');
+    box.classList.remove('hidden');
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('focus', render);
+  input.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 150));
+  box.addEventListener('mousedown', e => {
+    const item = e.target.closest('.ac-item'); if(!item || !item.dataset.code) return;
+    e.preventDefault();
+    setFragment(item.dataset.code);
+    box.classList.add('hidden');
+    input.focus();
+  });
+}
 
 // Tombol menuju situs OTA/maskapai untuk satu harga.
 const POSTS = [];
 function offerLink(o, w, listMode){
   const u = safeUrl(o.link); if(!u) return '';
-  const label = o.post_data ? `Pesan di ${esc(o.source)} ↗` : (w.kind==='hotel' && !listMode) ? `Buka ${esc(o.source)} ↗` : (w.kind==='flight' ? 'Lihat opsi OTA ↗' : 'Situs hotel ↗');
+  const label = o.post_data ? `Pesan di ${esc(o.source)} ↗` : (w.kind==='hotel' && !listMode) ? `Buka ${esc(o.source)} ↗` : (w.kind==='hotel' ? 'Situs hotel ↗' : 'Lihat opsi OTA ↗');
   if(o.post_data){ POSTS.push({u, d:o.post_data}); return `<button class="btn ghost" onclick="openPost(${POSTS.length-1})">${label}</button>`; }
   return `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${label}</a>`;
 }
@@ -202,7 +271,7 @@ async function linksBlock(id, elId){
 }
 const CH = {telegram:'Telegram', whatsapp:'WhatsApp', email:'Email'};
 
-let kind = 'flight', status = {}, watches = [], filter = 'all', selected = null, chart = null;
+let kind = 'flight', tripType = 'return', sortBy = 'recent', status = {}, watches = [], filter = 'all', selected = null, chart = null;
 
 async function api(method, path, body){
   const r = await fetch(path, {method, headers: body?{'Content-Type':'application/json'}:{}, body: body?JSON.stringify(body):undefined});
@@ -232,21 +301,83 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x===b));
   $('#f-flight').classList.toggle('hidden', kind!=='flight');
   $('#f-hotel').classList.toggle('hidden', kind!=='hotel');
-  for(const el of $('#f-flight').querySelectorAll('input')) el.required = kind==='flight' && ['origin','destination','depart_date'].includes(el.name);
+  for(const el of $('#f-flight-single').querySelectorAll('input')) el.required = kind==='flight' && tripType!=='multicity' && ['origin','destination','depart_date'].includes(el.name);
   for(const el of $('#f-hotel').querySelectorAll('input')) el.required = kind==='hotel' && ['hotel_query','check_in','check_out'].includes(el.name);
-  $('#kind-hint').innerHTML = kind==='flight'
-    ? 'Pakai kode IATA. Beberapa bandara sekaligus dipisah koma, mis. <b>CGK,HLP</b>.'
-    : 'Isi <b>nama hotel</b> untuk membandingkan harga per OTA, atau <b>nama kota/area</b> untuk melihat hotel termurah di sana.';
+  updateKindHint();
 });
 $('#notify').onchange = e => $('#remind-opts').classList.toggle('hidden', !e.target.checked);
 const today = new Date().toISOString().slice(0,10);
 document.querySelectorAll('input[type=date]').forEach(i => i.min = today);
+attachAirportPicker($('input[name=origin]'));
+attachAirportPicker($('input[name=destination]'));
+updateKindHint();
+
+// ---------- tipe perjalanan pesawat: sekali jalan / pulang-pergi / multi-kota ----------
+document.querySelectorAll('input[name=triptype]').forEach(r => r.onchange = () => {
+  tripType = r.value;
+  document.querySelectorAll('#triptype label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+  $('#f-flight-single').classList.toggle('hidden', tripType==='multicity');
+  $('#f-multicity').classList.toggle('hidden', tripType!=='multicity');
+  $('#return-field').classList.toggle('hidden', tripType==='oneway');
+  $('input[name=origin]').required = tripType!=='multicity';
+  $('input[name=destination]').required = tripType!=='multicity';
+  $('input[name=depart_date]').required = tripType!=='multicity';
+  if(tripType==='multicity' && !$('#legs').children.length){ addLeg(); addLeg(); }
+  updateKindHint();
+});
+
+// ---------- rute multi-kota ----------
+function legRowHTML(i){
+  return `<div class="legrow" data-i="${i}">
+    <label>Dari<input class="leg-o" placeholder="CGK" maxlength="3" autocomplete="off"></label>
+    <label>Ke<input class="leg-d" placeholder="DPS" maxlength="3" autocomplete="off"></label>
+    <label>Tanggal<input type="date" class="leg-dt" min="${today}"></label>
+    <button type="button" class="btn ghost danger leg-rm" title="Hapus rute ini">✕</button>
+  </div>`;
+}
+function renumberLegs(){
+  const rows = [...$('#legs').querySelectorAll('.legrow')];
+  rows.forEach((row,i) => { row.querySelector('.leg-rm').disabled = rows.length<=2; });
+}
+function addLeg(){
+  const rows = $('#legs').querySelectorAll('.legrow').length;
+  if(rows >= 6) return;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = legRowHTML(rows);
+  const row = wrap.firstElementChild;
+  $('#legs').appendChild(row);
+  attachAirportPicker(row.querySelector('.leg-o'));
+  attachAirportPicker(row.querySelector('.leg-d'));
+  row.querySelector('.leg-rm').onclick = () => { row.remove(); renumberLegs(); };
+  renumberLegs();
+}
+$('#add-leg').onclick = addLeg;
+
+function updateKindHint(){
+  $('#kind-hint').innerHTML = kind==='hotel'
+    ? 'Isi <b>nama hotel</b> untuk membandingkan harga per OTA, atau <b>nama kota/area</b> untuk melihat hotel termurah di sana.'
+    : tripType==='multicity'
+      ? 'Pilih bandara dari daftar yang muncul saat mengetik. Tiap rute satu bandara asal & tujuan saja.'
+      : 'Pilih bandara dari daftar yang muncul saat mengetik. Beberapa bandara sekaligus (field Dari/Ke saja) dipisah koma, mis. <b>CGK,HLP</b>.';
+}
 
 function formPayload(){
   const f = new FormData($('#form')), g = k => (f.get(k)||'').toString().trim();
-  const p = {kind, notify: $('#notify').checked};
-  if(kind==='flight') Object.assign(p,{origin:g('origin'), destination:g('destination'), depart_date:g('depart_date'), return_date:g('return_date'), adults:+g('adults')||1, cabin:+g('cabin')||1});
-  else Object.assign(p,{hotel_query:g('hotel_query'), check_in:g('check_in'), check_out:g('check_out'), adults:+g('adults_h')||1});
+  const isMultiCity = kind==='flight' && tripType==='multicity';
+  const p = {kind: isMultiCity ? 'multicity' : kind, notify: $('#notify').checked};
+  if(isMultiCity){
+    const legs = [...$('#legs').querySelectorAll('.legrow')].map(row => ({
+      origin: row.querySelector('.leg-o').value.trim(),
+      destination: row.querySelector('.leg-d').value.trim(),
+      date: row.querySelector('.leg-dt').value,
+    }));
+    Object.assign(p, {legs, adults:+g('adults_mc')||1, cabin:+g('cabin_mc')||1});
+  } else if(kind==='flight'){
+    Object.assign(p,{origin:g('origin'), destination:g('destination'), depart_date:g('depart_date'),
+      return_date: tripType==='oneway' ? '' : g('return_date'), adults:+g('adults')||1, cabin:+g('cabin')||1});
+  } else {
+    Object.assign(p,{hotel_query:g('hotel_query'), check_in:g('check_in'), check_out:g('check_out'), adults:+g('adults_h')||1});
+  }
   if(p.notify){
     p.target_price = +g('target_price')||0; p.drop_percent = +g('drop_percent')||0;
     p.channels = Object.keys(CH).filter(k => f.get('ch_'+k));
@@ -277,7 +408,7 @@ function showResult(res){
   const w = res.watch, s = res.snapshot, el = $('#result');
   const listMode = w.kind==='hotel' && !w.property_token && s.offers.some(o=>o.token);
   el.classList.remove('hidden');
-  el.innerHTML = `<h2><span>${w.kind==='flight'?'✈️':'🏨'} ${esc(w.label)}</span>
+  el.innerHTML = `<h2><span>${kindIcon(w.kind)} ${esc(w.label)}</span>
       <button class="btn ghost" onclick="openDetail('${w.id}')">Lihat grafik harga →</button></h2>
     ${s.note?`<div class="note">💡 ${esc(s.note)}</div>`:''}
     ${w.notify?`<div class="msg ok" style="margin:0 0 12px">🔔 Reminder aktif. Kamu akan dikabari kalau harga turun${w.target_price?' atau di bawah '+fmtMoney(w.target_price,w.currency):''}.</div>`:''}
@@ -290,7 +421,7 @@ function showResult(res){
 
 function offersTable(offers, w, listMode){
   if(!offers || !offers.length) return '<div class="empty">Belum ada harga.</div>';
-  const srcHead = w.kind==='flight' ? 'Maskapai / OTA' : (listMode ? 'Hotel' : 'Aplikasi / OTA');
+  const srcHead = w.kind==='hotel' ? (listMode ? 'Hotel' : 'Aplikasi / OTA') : 'Maskapai / OTA';
   return `<div class="scroll"><table><thead><tr><th>${srcHead}</th><th>Detail</th><th class="num">Harga${w.kind==='hotel'?' (total)':''}</th><th></th></tr></thead><tbody>
     ${offers.map((o,i)=>`<tr>
       <td>${i===0?'<span class="tag best">Termurah</span>':''}<b>${esc(o.source)}</b>${o.title && o.title!==o.source?`<div class="sub">${esc(o.title)}</div>`:''}</td>
@@ -320,16 +451,23 @@ $('#filters').onclick = e => {
   document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x===b));
   renderList();
 };
+$('#sorts').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  sortBy = b.dataset.s;
+  document.querySelectorAll('#sorts button').forEach(x => x.classList.toggle('on', x===b));
+  renderList();
+};
 
 function renderList(){
-  const rows = watches.filter(w =>
+  let rows = watches.filter(w =>
     filter==='all' ? true : filter==='notify' ? (w.notify && w.active) : filter==='inactive' ? !w.active : w.kind===filter);
+  if(sortBy==='cheap') rows = rows.slice().sort((a,b) => (a.last_price||Infinity) - (b.last_price||Infinity));
   if(!rows.length){ $('#list').innerHTML = `<tr><td colspan="6" class="empty">${watches.length?'Tidak ada yang cocok dengan filter.':'Belum ada pencarian. Mulai cari tiket atau hotel di atas.'}</td></tr>`; return; }
   $('#list').innerHTML = rows.map(w => {
     const ch = pct(w.last_price, w.prev_price);
     const chTxt = ch===null ? '<span class="sub">–</span>' : Math.abs(ch)<0.05 ? '<span class="sub">tetap</span>' : `<span class="${ch<0?'down':'up'}">${ch<0?'▼':'▲'} ${Math.abs(ch).toFixed(1)}%</span>`;
     return `<tr class="click ${selected===w.id?'sel':''}" onclick="openDetail('${w.id}')">
-      <td>${w.kind==='flight'?'✈️':'🏨'} <b>${esc(w.label)}</b>
+      <td>${kindIcon(w.kind)} <b>${esc(w.label)}</b>
         <div>${w.notify&&w.active?'<span class="tag on">🔔 reminder</span>':''}${!w.active?'<span class="tag">selesai</span>':''}${w.target_price?`<span class="tag">target ${fmtMoney(w.target_price,w.currency)}</span>`:''}${w.last_error?`<span class="tag" style="color:var(--up)" title="${esc(w.last_error)}">error</span>`:''}</div></td>
       <td class="num"><span class="price">${fmtMoney(w.last_price,w.currency)}</span><div class="sub">${esc(w.last_source||'')}</div></td>
       <td class="num">${chTxt}</td>
@@ -359,7 +497,7 @@ window.openDetail = async (id, scroll=true) => {
   const el = $('#detail'); el.classList.remove('hidden');
   const chans = w.channels && w.channels.length ? w.channels : Object.keys(CH).filter(k=>status.channels?.[k]);
   el.innerHTML = `
-    <h2><span>${w.kind==='flight'?'✈️':'🏨'} ${esc(w.label)}</span>
+    <h2><span>${kindIcon(w.kind)} ${esc(w.label)}</span>
       <span style="display:flex;gap:6px;flex-wrap:wrap">
         ${safeUrl(w.link)?`<a class="btn ghost" href="${esc(safeUrl(w.link))}" target="_blank" rel="noopener">Buka di Google ↗</a>`:''}
         <button class="btn ghost" onclick="checkNow('${w.id}',this)">Cek sekarang</button>

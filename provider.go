@@ -82,10 +82,14 @@ func (s *SerpAPI) get(ctx context.Context, params url.Values, out any) error {
 }
 
 func (s *SerpAPI) Search(ctx context.Context, w Watch) (Result, error) {
-	if w.Kind == KindFlight {
+	switch w.Kind {
+	case KindFlight:
 		return s.flights(ctx, w)
+	case KindMultiCity:
+		return s.multiCity(ctx, w)
+	default:
+		return s.hotels(ctx, w)
 	}
-	return s.hotels(ctx, w)
 }
 
 // --- Google Flights ---
@@ -161,6 +165,42 @@ func (s *SerpAPI) flights(ctx context.Context, w Watch) (Result, error) {
 		}
 	}
 	return res, nil
+}
+
+// mcLeg adalah satu rute untuk parameter multi_city_json milik Google Flights.
+type mcLeg struct {
+	DepartureID string `json:"departure_id"`
+	ArrivalID   string `json:"arrival_id"`
+	Date        string `json:"date"`
+}
+
+func (s *SerpAPI) multiCityParams(w Watch) url.Values {
+	p := url.Values{}
+	p.Set("engine", "google_flights")
+	p.Set("type", "3") // multi-city
+	legs := make([]mcLeg, len(w.Legs))
+	for i, l := range w.Legs {
+		legs[i] = mcLeg{DepartureID: l.Origin, ArrivalID: l.Destination, Date: l.Date}
+	}
+	b, _ := json.Marshal(legs)
+	p.Set("multi_city_json", string(b))
+	p.Set("adults", fmt.Sprint(w.Adults))
+	p.Set("travel_class", fmt.Sprint(max(w.Cabin, 1)))
+	p.Set("currency", w.Currency)
+	p.Set("hl", "id")
+	p.Set("gl", "id")
+	return p
+}
+
+// multiCity mencari harga untuk rute berbeda kota (tiap rute tanggalnya sendiri).
+// Tidak mengambil rincian harga per-OTA (booking_options) seperti pada pencarian
+// biasa karena alur token Google Flights untuk multi-kota lebih dari dua tahap.
+func (s *SerpAPI) multiCity(ctx context.Context, w Watch) (Result, error) {
+	var r gfResponse
+	if err := s.get(ctx, s.multiCityParams(w), &r); err != nil {
+		return Result{}, err
+	}
+	return parseFlights(r, w.Currency), nil
 }
 
 func parseFlights(r gfResponse, cur string) Result {
@@ -384,13 +424,31 @@ func (d *Demo) Search(ctx context.Context, w Watch) (Result, error) {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 	var sources []string
 	link := "https://www.google.com/travel/flights"
-	if w.Kind == KindFlight {
+	routeDetail := ""
+	switch w.Kind {
+	case KindFlight:
 		if w.ReturnDate != "" {
 			base *= 1.8
 		}
 		base *= float64(w.Adults)
 		sources = []string{"Garuda Indonesia", "Citilink", "Lion Air", "Batik Air", "AirAsia", "Super Air Jet"}
-	} else {
+		routeDetail = fmt.Sprintf("%s → %s", w.Origin, w.Destination)
+	case KindMultiCity:
+		base = 0
+		for range w.Legs {
+			base += 650_000 + float64(seed%2_500_000)
+		}
+		base *= float64(w.Adults)
+		sources = []string{"Garuda Indonesia", "Citilink", "Lion Air", "Batik Air", "AirAsia", "Super Air Jet"}
+		cities := []string{}
+		if len(w.Legs) > 0 {
+			cities = append(cities, w.Legs[0].Origin)
+			for _, l := range w.Legs {
+				cities = append(cities, l.Destination)
+			}
+		}
+		routeDetail = strings.Join(cities, " → ")
+	default:
 		base = (300_000 + float64(seed%1_700_000)) * float64(w.Nights())
 		sources = []string{"Traveloka", "tiket.com", "Agoda", "Booking.com", "Trip.com", "Hotels.com", "Expedia", "Klook", "Pegipegi"}
 		link = "https://www.google.com/travel/hotels"
@@ -404,10 +462,14 @@ func (d *Demo) Search(ctx context.Context, w Watch) (Result, error) {
 		f := 1 + float64((seed>>(i*4%60))%15)/100 + (rng.Float64()-0.5)*0.08
 		price := math.Round(base*wave*f/1000) * 1000
 		o := Offer{Source: src, Price: price, Currency: w.Currency, Link: firstNonEmpty(siteOf[src], link)}
-		if w.Kind == KindFlight {
+		switch w.Kind {
+		case KindFlight:
 			o.Title = fmt.Sprintf("%s-%d", strings.ToUpper(src[:2]), 100+(seed>>(i*3))%800)
-			o.Detail = fmt.Sprintf("%s → %s · %s", w.Origin, w.Destination, []string{"langsung", "1 transit"}[i%2])
-		} else {
+			o.Detail = fmt.Sprintf("%s · %s", routeDetail, []string{"langsung", "1 transit"}[i%2])
+		case KindMultiCity:
+			o.Title = fmt.Sprintf("%s-%d", strings.ToUpper(src[:2]), 100+(seed>>(i*3))%800)
+			o.Detail = fmt.Sprintf("%s · %d rute", routeDetail, len(w.Legs))
+		default:
 			o.Title = w.HotelQuery
 			o.Detail = fmt.Sprintf("%s/malam", money(price/float64(w.Nights()), w.Currency))
 		}

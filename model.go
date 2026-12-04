@@ -10,9 +10,17 @@ import (
 type Kind string
 
 const (
-	KindFlight Kind = "flight"
-	KindHotel  Kind = "hotel"
+	KindFlight    Kind = "flight"
+	KindHotel     Kind = "hotel"
+	KindMultiCity Kind = "multicity" // pesawat dengan beberapa rute berbeda kota, tiap rute tanggalnya sendiri
 )
+
+// Leg adalah satu rute dalam pencarian multi-kota.
+type Leg struct {
+	Origin      string `json:"origin"`      // kode IATA, satu bandara saja
+	Destination string `json:"destination"` // kode IATA
+	Date        string `json:"date"`        // 2006-01-02
+}
 
 // Watch adalah satu rute/hotel yang dicari & dipantau harganya.
 type Watch struct {
@@ -26,6 +34,7 @@ type Watch struct {
 	DepartDate  string `json:"depart_date,omitempty"` // 2006-01-02
 	ReturnDate  string `json:"return_date,omitempty"` // kosong = sekali jalan
 	Cabin       int    `json:"cabin,omitempty"`       // 1 ekonomi, 2 premium ekonomi, 3 bisnis, 4 first
+	Legs        []Leg  `json:"legs,omitempty"`        // dipakai bila Kind = multicity
 
 	// Hotel
 	HotelQuery    string `json:"hotel_query,omitempty"`    // nama hotel atau kota
@@ -100,6 +109,7 @@ type Alert struct {
 const dateLayout = "2006-01-02"
 
 var iataRe = regexp.MustCompile(`^[A-Z]{3}(,[A-Z]{3})*$`)
+var iataSingleRe = regexp.MustCompile(`^[A-Z]{3}$`)
 
 // Normalize merapikan input dan memvalidasinya.
 func (w *Watch) Normalize(now time.Time) error {
@@ -140,6 +150,42 @@ func (w *Watch) Normalize(now time.Time) error {
 			w.Cabin = 1
 		}
 		w.HotelQuery, w.PropertyToken, w.CheckIn, w.CheckOut = "", "", "", ""
+		w.Legs = nil
+	case KindMultiCity:
+		if len(w.Legs) < 2 {
+			return fmt.Errorf("multi-kota minimal 2 rute")
+		}
+		if len(w.Legs) > 6 {
+			return fmt.Errorf("multi-kota maksimal 6 rute")
+		}
+		prevDate := ""
+		for i := range w.Legs {
+			leg := &w.Legs[i]
+			leg.Origin = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(leg.Origin), " ", ""))
+			leg.Destination = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(leg.Destination), " ", ""))
+			leg.Date = strings.TrimSpace(leg.Date)
+			if !iataSingleRe.MatchString(leg.Origin) || !iataSingleRe.MatchString(leg.Destination) {
+				return fmt.Errorf("rute %d: kode bandara harus kode IATA 3 huruf, mis. CGK", i+1)
+			}
+			if leg.Origin == leg.Destination {
+				return fmt.Errorf("rute %d: bandara asal dan tujuan sama", i+1)
+			}
+			if err := checkDate(leg.Date, fmt.Sprintf("tanggal rute %d", i+1)); err != nil {
+				return err
+			}
+			if leg.Date < today {
+				return fmt.Errorf("rute %d: tanggalnya sudah lewat", i+1)
+			}
+			if prevDate != "" && leg.Date < prevDate {
+				return fmt.Errorf("rute %d: tanggal harus urut, tidak boleh sebelum rute sebelumnya", i+1)
+			}
+			prevDate = leg.Date
+		}
+		if w.Cabin < 1 || w.Cabin > 4 {
+			w.Cabin = 1
+		}
+		w.Origin, w.Destination, w.DepartDate, w.ReturnDate = "", "", "", ""
+		w.HotelQuery, w.PropertyToken, w.CheckIn, w.CheckOut = "", "", "", ""
 	case KindHotel:
 		if w.HotelQuery == "" && w.PropertyToken == "" {
 			return fmt.Errorf("nama hotel atau kota wajib diisi")
@@ -157,8 +203,9 @@ func (w *Watch) Normalize(now time.Time) error {
 			return fmt.Errorf("check-out harus setelah check-in")
 		}
 		w.Origin, w.Destination, w.DepartDate, w.ReturnDate, w.Cabin = "", "", "", "", 0
+		w.Legs = nil
 	default:
-		return fmt.Errorf("jenis harus flight atau hotel")
+		return fmt.Errorf("jenis harus flight, multicity, atau hotel")
 	}
 	if w.Label == "" {
 		w.Label = w.DefaultLabel()
@@ -174,31 +221,57 @@ func checkDate(s, name string) error {
 }
 
 func (w Watch) DefaultLabel() string {
-	if w.Kind == KindFlight {
+	switch w.Kind {
+	case KindFlight:
 		l := fmt.Sprintf("%s → %s, %s", w.Origin, w.Destination, idDate(w.DepartDate))
 		if w.ReturnDate != "" {
 			l += " (PP " + idDate(w.ReturnDate) + ")"
 		}
 		return l
+	case KindMultiCity:
+		if len(w.Legs) == 0 {
+			return "Multi-kota"
+		}
+		cities := []string{w.Legs[0].Origin}
+		for _, l := range w.Legs {
+			cities = append(cities, l.Destination)
+		}
+		return fmt.Sprintf("%s, mulai %s", strings.Join(cities, " → "), idDate(w.Legs[0].Date))
+	default:
+		return fmt.Sprintf("%s, %s – %s", w.HotelQuery, idDate(w.CheckIn), idDate(w.CheckOut))
 	}
-	return fmt.Sprintf("%s, %s – %s", w.HotelQuery, idDate(w.CheckIn), idDate(w.CheckOut))
 }
 
 // Key dipakai agar pencarian yang sama tidak membuat pantauan ganda.
 func (w Watch) Key() string {
-	if w.Kind == KindFlight {
+	switch w.Kind {
+	case KindFlight:
 		return strings.Join([]string{"flight", w.Origin, w.Destination, w.DepartDate, w.ReturnDate,
 			fmt.Sprint(w.Adults), fmt.Sprint(w.Cabin), w.Currency}, "|")
+	case KindMultiCity:
+		parts := []string{"multicity"}
+		for _, l := range w.Legs {
+			parts = append(parts, l.Origin, l.Destination, l.Date)
+		}
+		parts = append(parts, fmt.Sprint(w.Adults), fmt.Sprint(w.Cabin), w.Currency)
+		return strings.Join(parts, "|")
+	default:
+		return strings.Join([]string{"hotel", strings.ToLower(w.HotelQuery), w.PropertyToken, w.CheckIn, w.CheckOut,
+			fmt.Sprint(w.Adults), w.Currency}, "|")
 	}
-	return strings.Join([]string{"hotel", strings.ToLower(w.HotelQuery), w.PropertyToken, w.CheckIn, w.CheckOut,
-		fmt.Sprint(w.Adults), w.Currency}, "|")
 }
 
-// Expired: tanggal berangkat / check-in sudah lewat.
+// Expired: tanggal berangkat / rute pertama / check-in sudah lewat.
 func (w Watch) Expired(now time.Time) bool {
 	d := w.DepartDate
-	if w.Kind == KindHotel {
+	switch w.Kind {
+	case KindHotel:
 		d = w.CheckIn
+	case KindMultiCity:
+		if len(w.Legs) == 0 {
+			return false
+		}
+		d = w.Legs[0].Date
 	}
 	return d != "" && d < now.Format(dateLayout)
 }

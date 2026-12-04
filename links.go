@@ -18,10 +18,30 @@ type OTALink struct {
 }
 
 func OTALinks(w Watch) []OTALink {
-	if w.Kind == KindFlight {
+	switch w.Kind {
+	case KindFlight:
 		return flightLinks(w)
+	case KindMultiCity:
+		return multiCityLinks(w)
+	default:
+		return hotelLinks(w)
 	}
-	return hotelLinks(w)
+}
+
+// multiCityLinks: kebanyakan OTA tidak punya URL pencarian multi-kota yang seragam,
+// jadi cukup satu tombol ke Google Flights dengan rute & tanggalnya sudah dijelaskan di teks pencarian.
+func multiCityLinks(w Watch) []OTALink {
+	if len(w.Legs) == 0 {
+		return nil
+	}
+	n := itoa(w.Adults)
+	var parts []string
+	for _, l := range w.Legs {
+		parts = append(parts, l.Origin+"-"+l.Destination+" "+l.Date)
+	}
+	gq := "Multi-city flights " + strings.Join(parts, ", ") + " " + n + " adults"
+	return []OTALink{{Name: "Google Flights", Region: "global", Exact: true,
+		URL: "https://www.google.com/travel/flights?hl=id&curr=" + w.Currency + "&q=" + url.QueryEscape(gq)}}
 }
 
 func firstCode(s string) string { c, _, _ := strings.Cut(s, ","); return c }
