@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantau Tiket — tiket pesawat & hotel termurah</title>
+<script src="chart.umd.js"></script>
+<style>
+:root{
+  --bg:#f5f3ee; --card:#fff; --ink:#1d2421; --muted:#6b736f; --line:#e6e2d9;
+  --brand:#0f5c4d; --brand-2:#e7f1ee; --down:#12805c; --up:#c0392b; --warn:#b26a00;
+  --radius:14px; --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--brand);color:#fff;padding:18px 24px}
+.wrap{max-width:1120px;margin:0 auto}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}
+h1 small{display:block;font-weight:400;font-size:13px;opacity:.8}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.14);white-space:nowrap}
+.chip.off{opacity:.55;text-decoration:line-through}
+.chip.demo{background:#ffd166;color:#4a3600}
+main{padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+.card h2{font-size:16px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tabs{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:16px}
+.tabs button{border:0;background:transparent;padding:8px 16px;border-radius:8px;font:inherit;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
+input,select{font:inherit;color:var(--ink);padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;width:100%}
+input:focus,select:focus{outline:2px solid var(--brand-2);border-color:var(--brand)}
+.span2{grid-column:span 2}
+@media(max-width:560px){.span2{grid-column:span 1}}
+.remind{margin-top:16px;padding:14px;border-radius:12px;background:var(--brand-2)}
+.remind .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink);cursor:pointer}
+.check input{width:auto}
+details summary{cursor:pointer;font-size:13px;color:var(--brand);margin-top:10px}
+.btn{border:0;background:var(--brand);color:#fff;font:inherit;font-weight:600;padding:10px 18px;border-radius:10px;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--line);font-weight:500;padding:6px 12px;font-size:13px}
+.btn.ghost.danger{color:var(--up)}
+.actions{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted)}
+.msg{font-size:13px;padding:10px 12px;border-radius:10px;margin-top:12px}
+.msg.err{background:#fdecea;color:var(--up)}
+.msg.ok{background:#e8f6ef;color:var(--down)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#faf9f6}
+tr.sel td{background:var(--brand-2)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.price{font-weight:700}
+.down{color:var(--down)} .up{color:var(--up)}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--muted);margin-right:4px}
+.tag.on{background:#fff3d6;color:var(--warn)}
+.tag.best{background:#e8f6ef;color:var(--down)}
+.sub{font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--bg);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.chartbox{position:relative;height:300px;margin-bottom:16px}
+.scroll{overflow-x:auto}
+.empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:14px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer;color:var(--muted)}
+.filters button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.note{font-size:13px;padding:10px 12px;border-radius:10px;background:#fff8e6;color:#6b4e00;margin-bottom:14px}
+a{color:var(--brand)}
+.hidden{display:none!important}
+.otagroup{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.otagroup>.sub{min-width:120px}
+.ota{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:99px;text-decoration:none;font-size:13px;background:#fff}
+.ota:hover{border-color:var(--brand);background:var(--brand-2)}
+a.btn{text-decoration:none;display:inline-block}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>✈️🏨 Pantau Tiket<small>Cari harga termurah dari banyak OTA, catat pergerakannya, dapat reminder saat turun</small></h1>
+  <div class="chips" id="chips"></div>
+</div></header>
+
+<main class="wrap">
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" data-kind="flight">✈️ Pesawat</button>
+      <button type="button" data-kind="hotel">🏨 Hotel</button>
+    </div>
+    <form id="form" autocomplete="off">
+      <div class="grid" id="f-flight">
+        <label>Dari (kode bandara)<input name="origin" placeholder="CGK" maxlength="23" required></label>
+        <label>Ke (kode bandara)<input name="destination" placeholder="JED" maxlength="23" required></label>
+        <label>Berangkat<input type="date" name="depart_date" required></label>
+        <label>Pulang (opsional)<input type="date" name="return_date"></label>
+        <label>Penumpang<input type="number" name="adults" min="1" max="9" value="1"></label>
+        <label>Kelas<select name="cabin"><option value="1">Ekonomi</option><option value="2">Premium ekonomi</option><option value="3">Bisnis</option><option value="4">First</option></select></label>
+      </div>
+      <div class="grid hidden" id="f-hotel">
+        <label class="span2">Nama hotel atau kota<input name="hotel_query" placeholder="mis. Swissotel Makkah, atau: hotel dekat Masjidil Haram"></label>
+        <label>Check-in<input type="date" name="check_in"></label>
+        <label>Check-out<input type="date" name="check_out"></label>
+        <label>Tamu<input type="number" name="adults_h" min="1" max="9" value="2"></label>
+      </div>
+      <p class="hint" id="kind-hint">Pakai kode IATA. Beberapa bandara sekaligus dipisah koma, mis. <b>CGK,HLP</b>.</p>
+
+      <div class="remind">
+        <div class="row">
+          <label class="check"><input type="checkbox" name="notify" id="notify"> 🔔 Ingatkan saya kalau harganya turun</label>
+        </div>
+        <div id="remind-opts" class="hidden">
+          <div class="grid" style="margin-top:12px">
+            <label>Target harga (opsional)<input type="number" name="target_price" min="0" step="1000" placeholder="mis. 8000000"></label>
+            <label>Minimal turun (%)<input type="number" name="drop_percent" min="0" step="0.5" placeholder="default"></label>
+          </div>
+          <div class="row" style="margin-top:12px" id="chan-boxes"></div>
+          <details><summary>Penerima khusus untuk pantauan ini (opsional)</summary>
+            <div class="grid" style="margin-top:10px">
+              <label>Telegram chat ID<input name="telegram_chat_id" placeholder="pakai default .env"></label>
+              <label>No. WhatsApp<input name="whatsapp" placeholder="08xxxxxxxxxx"></label>
+              <label>Email<input name="email" type="email" placeholder="nama@email.com"></label>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="go">Cari harga termurah</button>
+        <span class="hint">Setiap pencarian otomatis dicatat & dicek ulang berkala, jadi riwayat harganya terus terbentuk.</span>
+      </div>
+      <div id="form-msg"></div>
+    </form>
+  </section>
+
+  <section class="card hidden" id="result"></section>
+
+  <section class="card">
+    <h2>Pantauan & riwayat pencarian
+      <div class="filters" id="filters">
+        <button class="on" data-f="all">Semua</button><button data-f="notify">🔔 Reminder aktif</button>
+        <button data-f="flight">Pesawat</button><button data-f="hotel">Hotel</button><button data-f="inactive">Selesai</button>
+      </div>
+    </h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Rute / Hotel</th><th class="num">Termurah sekarang</th><th class="num">Perubahan</th><th class="num">Terendah</th><th>Dicek</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card hidden" id="detail"></section>
+
+  <section class="card">
+    <h2>Reminder terkirim</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Waktu</th><th>Pantauan</th><th class="num">Harga</th><th>Alasan</th><th>Terkirim</th></tr></thead>
+      <tbody id="alerts"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtMoney = (v, cur='IDR') => v ? new Intl.NumberFormat('id-ID',{style:'currency',currency:cur||'IDR',maximumFractionDigits:cur==='IDR'||!cur?0:2}).format(v) : '–';
+const fmtTime = t => t ? new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '–';
+const ago = t => { if(!t) return 'belum'; const m=Math.round((Date.now()-new Date(t))/60000); return m<1?'baru saja':m<60?m+' mnt lalu':m<1440?Math.round(m/60)+' jam lalu':Math.round(m/1440)+' hari lalu'; };
+const pct = (a,b) => (a&&b) ? (a-b)/b*100 : null;
+const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
+
+// Tombol menuju situs OTA/maskapai untuk satu harga.
+const POSTS = [];
+function offerLink(o, w, listMode){
+  const u = safeUrl(o.link); if(!u) return '';
+  const label = o.post_data ? `Pesan di ${esc(o.source)} ↗` : (w.kind==='hotel' && !listMode) ? `Buka ${esc(o.source)} ↗` : (w.kind==='flight' ? 'Lihat opsi OTA ↗' : 'Situs hotel ↗');
+  if(o.post_data){ POSTS.push({u, d:o.post_data}); return `<button class="btn ghost" onclick="openPost(${POSTS.length-1})">${label}</button>`; }
+  return `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${label}</a>`;
+}
+// Link pemesanan Google Flights harus dikirim dengan POST; buat form sementara lalu submit ke tab baru.
+window.openPost = i => {
+  const p = POSTS[i]; if(!p) return;
+  const f = document.createElement('form'); f.method='POST'; f.action=p.u; f.target='_blank'; f.rel='noopener';
+  for(const [k,v] of new URLSearchParams(p.d)){ const inp=document.createElement('input'); inp.type='hidden'; inp.name=k; inp.value=v; f.appendChild(inp); }
+  document.body.appendChild(f); f.submit(); f.remove();
+};
+
+// Tombol "cek juga di OTA lain" dengan pencarian yang sudah terisi.
+async function linksBlock(id, elId){
+  let links = [];
+  try{ links = await api('GET',`/api/watches/${id}/links`); }catch(e){ return; }
+  const el = document.getElementById(elId); if(!el) return;
+  const group = (reg, title) => { const g = links.filter(l=>l.region===reg); return g.length ? `<div class="otagroup"><span class="sub">${title}</span>
+    ${g.map(l=>`<a class="ota" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener" title="${l.exact?'Langsung ke hasil pencarian':'Lewat pencarian Google di situs ini'}">${esc(l.name)}${l.exact?'':' <span class="sub">(cari)</span>'} ↗</a>`).join('')}</div>` : ''; };
+  el.innerHTML = `<h2 style="margin:18px 0 8px">Bandingkan langsung di situs OTA</h2>
+    ${group('lokal','Indonesia & Asia')}${group('global','Global')}
+    <p class="hint">Tombol ini membuka pencarian yang sama (rute/hotel, tanggal, jumlah orang) di masing-masing situs. Harga di tabel di atas berasal dari OTA yang tampil di Google; situs seperti Kayak, Skyscanner, atau Klook bisa dicek lewat tombol ini.</p>`;
+}
+const CH = {telegram:'Telegram', whatsapp:'WhatsApp', email:'Email'};
+
+let kind = 'flight', status = {}, watches = [], filter = 'all', selected = null, chart = null;
+
+async function api(method, path, body){
+  const r = await fetch(path, {method, headers: body?{'Content-Type':'application/json'}:{}, body: body?JSON.stringify(body):undefined});
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok) throw Object.assign(new Error(data.error || ('HTTP '+r.status)), {data});
+  return data;
+}
+
+// ---------- status ----------
+async function loadStatus(){
+  status = await api('GET','/api/status');
+  const c = [];
+  c.push(status.demo ? '<span class="chip demo">Mode demo · harga simulasi</span>' : `<span class="chip">Sumber: Google Flights & Hotels</span>`);
+  for(const k in CH) c.push(`<span class="chip ${status.channels[k]?'':'off'}" title="${status.channels[k]?'aktif':'belum dikonfigurasi di .env'}">${CH[k]}</span>`);
+  const m = /(?:(\d+)h)?(?:(\d+)m)?/.exec(status.interval) || [];
+  const iv = [m[1]&&+m[1]?m[1]+' jam':'', m[2]&&+m[2]?m[2]+' menit':''].filter(Boolean).join(' ') || status.interval;
+  c.push(`<span class="chip">Cek otomatis tiap ${esc(iv)}</span>`);
+  $('#chips').innerHTML = c.join('');
+  $('#chan-boxes').innerHTML = Object.keys(CH).map(k =>
+    `<label class="check" title="${status.channels[k]?'':'Belum dikonfigurasi di .env'}"><input type="checkbox" name="ch_${k}" ${status.channels[k]?'checked':'disabled'}> ${CH[k]}${status.channels[k]?'':' <span class="sub">(belum diatur)</span>'}</label>`
+  ).join('') + `<span class="hint">Tanpa target, reminder dikirim saat harga turun ≥ ${status.drop_percent}% atau mencapai terendah baru.</span>`;
+}
+
+// ---------- form ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  kind = b.dataset.kind;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x===b));
+  $('#f-flight').classList.toggle('hidden', kind!=='flight');
+  $('#f-hotel').classList.toggle('hidden', kind!=='hotel');
+  for(const el of $('#f-flight').querySelectorAll('input')) el.required = kind==='flight' && ['origin','destination','depart_date'].includes(el.name);
+  for(const el of $('#f-hotel').querySelectorAll('input')) el.required = kind==='hotel' && ['hotel_query','check_in','check_out'].includes(el.name);
+  $('#kind-hint').innerHTML = kind==='flight'
+    ? 'Pakai kode IATA. Beberapa bandara sekaligus dipisah koma, mis. <b>CGK,HLP</b>.'
+    : 'Isi <b>nama hotel</b> untuk membandingkan harga per OTA, atau <b>nama kota/area</b> untuk melihat hotel termurah di sana.';
+});
+$('#notify').onchange = e => $('#remind-opts').classList.toggle('hidden', !e.target.checked);
+const today = new Date().toISOString().slice(0,10);
+document.querySelectorAll('input[type=date]').forEach(i => i.min = today);
+
+function formPayload(){
+  const f = new FormData($('#form')), g = k => (f.get(k)||'').toString().trim();
+  const p = {kind, notify: $('#notify').checked};
+  if(kind==='flight') Object.assign(p,{origin:g('origin'), destination:g('destination'), depart_date:g('depart_date'), return_date:g('return_date'), adults:+g('adults')||1, cabin:+g('cabin')||1});
+  else Object.assign(p,{hotel_query:g('hotel_query'), check_in:g('check_in'), check_out:g('check_out'), adults:+g('adults_h')||1});
+  if(p.notify){
+    p.target_price = +g('target_price')||0; p.drop_percent = +g('drop_percent')||0;
+    p.channels = Object.keys(CH).filter(k => f.get('ch_'+k));
+    p.telegram_chat_id = g('telegram_chat_id'); p.whatsapp = g('whatsapp'); p.email = g('email');
+  }
+  return p;
+}
+
+$('#form').onsubmit = async e => {
+  e.preventDefault();
+  await runSearch(formPayload());
+};
+
+async function runSearch(payload){
+  const btn = $('#go'); btn.disabled = true; btn.textContent = 'Mencari di banyak OTA…'; $('#form-msg').innerHTML='';
+  try{
+    const res = await api('POST','/api/search', payload);
+    showResult(res);
+    await loadWatches();
+    if(res.alert) loadAlerts();
+  }catch(err){
+    $('#form-msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`;
+    loadWatches();
+  }finally{ btn.disabled = false; btn.textContent = 'Cari harga termurah'; }
+}
+
+function showResult(res){
+  const w = res.watch, s = res.snapshot, el = $('#result');
+  const listMode = w.kind==='hotel' && !w.property_token && s.offers.some(o=>o.token);
+  el.classList.remove('hidden');
+  el.innerHTML = `<h2><span>${w.kind==='flight'?'✈️':'🏨'} ${esc(w.label)}</span>
+      <button class="btn ghost" onclick="openDetail('${w.id}')">Lihat grafik harga →</button></h2>
+    ${s.note?`<div class="note">💡 ${esc(s.note)}</div>`:''}
+    ${w.notify?`<div class="msg ok" style="margin:0 0 12px">🔔 Reminder aktif. Kamu akan dikabari kalau harga turun${w.target_price?' atau di bawah '+fmtMoney(w.target_price,w.currency):''}.</div>`:''}
+    ${offersTable(s.offers, w, listMode)}
+    <div id="result-links"></div>
+    ${listMode?'<p class="hint">Klik <b>Bandingkan per OTA</b> untuk melihat & memantau harga hotel itu di tiap aplikasi (Traveloka, Agoda, tiket.com, dll.).</p>':''}`;
+  linksBlock(w.id, 'result-links');
+  el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function offersTable(offers, w, listMode){
+  if(!offers || !offers.length) return '<div class="empty">Belum ada harga.</div>';
+  const srcHead = w.kind==='flight' ? 'Maskapai / OTA' : (listMode ? 'Hotel' : 'Aplikasi / OTA');
+  return `<div class="scroll"><table><thead><tr><th>${srcHead}</th><th>Detail</th><th class="num">Harga${w.kind==='hotel'?' (total)':''}</th><th></th></tr></thead><tbody>
+    ${offers.map((o,i)=>`<tr>
+      <td>${i===0?'<span class="tag best">Termurah</span>':''}<b>${esc(o.source)}</b>${o.title && o.title!==o.source?`<div class="sub">${esc(o.title)}</div>`:''}</td>
+      <td class="sub">${esc(o.detail)}</td>
+      <td class="num price">${fmtMoney(o.price,o.currency)}</td>
+      <td class="num">${listMode && o.token ? `<button class="btn ghost" data-token="${esc(o.token)}" data-name="${esc(o.source)}" data-wid="${w.id}" onclick="compareHotel(this)">Bandingkan per OTA</button>` : offerLink(o, w, listMode)}</td>
+    </tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+window.compareHotel = btn => {
+  const w = watches.find(x=>x.id===btn.dataset.wid) || {};
+  const p = w.id ? {kind:'hotel', check_in:w.check_in, check_out:w.check_out, adults:w.adults, currency:w.currency, notify:false} : formPayload();
+  p.hotel_query = btn.dataset.name; p.property_token = btn.dataset.token;
+  runSearch(p);
+};
+
+// ---------- list ----------
+async function loadWatches(){
+  watches = await api('GET','/api/watches');
+  renderList();
+}
+
+$('#filters').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x===b));
+  renderList();
+};
+
+function renderList(){
+  const rows = watches.filter(w =>
+    filter==='all' ? true : filter==='notify' ? (w.notify && w.active) : filter==='inactive' ? !w.active : w.kind===filter);
+  if(!rows.length){ $('#list').innerHTML = `<tr><td colspan="6" class="empty">${watches.length?'Tidak ada yang cocok dengan filter.':'Belum ada pencarian. Mulai cari tiket atau hotel di atas.'}</td></tr>`; return; }
+  $('#list').innerHTML = rows.map(w => {
+    const ch = pct(w.last_price, w.prev_price);
+    const chTxt = ch===null ? '<span class="sub">–</span>' : Math.abs(ch)<0.05 ? '<span class="sub">tetap</span>' : `<span class="${ch<0?'down':'up'}">${ch<0?'▼':'▲'} ${Math.abs(ch).toFixed(1)}%</span>`;
+    return `<tr class="click ${selected===w.id?'sel':''}" onclick="openDetail('${w.id}')">
+      <td>${w.kind==='flight'?'✈️':'🏨'} <b>${esc(w.label)}</b>
+        <div>${w.notify&&w.active?'<span class="tag on">🔔 reminder</span>':''}${!w.active?'<span class="tag">selesai</span>':''}${w.target_price?`<span class="tag">target ${fmtMoney(w.target_price,w.currency)}</span>`:''}${w.last_error?`<span class="tag" style="color:var(--up)" title="${esc(w.last_error)}">error</span>`:''}</div></td>
+      <td class="num"><span class="price">${fmtMoney(w.last_price,w.currency)}</span><div class="sub">${esc(w.last_source||'')}</div></td>
+      <td class="num">${chTxt}</td>
+      <td class="num">${fmtMoney(w.lowest_price,w.currency)}</td>
+      <td class="sub">${ago(w.last_checked_at)}<div>${w.checks_count||0}× dicek</div></td>
+      <td class="num" onclick="event.stopPropagation()"><button class="btn ghost" onclick="checkNow('${w.id}',this)">Cek</button></td>
+    </tr>`;
+  }).join('');
+}
+
+window.checkNow = async (id, btn) => {
+  if(btn){ btn.disabled = true; btn.textContent = '…'; }
+  try{ const r = await api('POST',`/api/watches/${id}/check`); if(r.alert) loadAlerts(); }
+  catch(err){ alert(err.message); }
+  await loadWatches();
+  if(selected===id) openDetail(id, false);
+};
+
+// ---------- detail ----------
+window.openDetail = async (id, scroll=true) => {
+  selected = id; location.hash = id; renderList();
+  const w = watches.find(x=>x.id===id) || await api('GET','/api/watches').then(l=>(watches=l, l.find(x=>x.id===id)));
+  if(!w){ return; }
+  const [hist, alerts] = await Promise.all([api('GET',`/api/watches/${id}/history`), api('GET',`/api/alerts?watch=${id}`)]);
+  const ok = hist.filter(h=>!h.error && h.min_price);
+  const last = ok[ok.length-1];
+  const el = $('#detail'); el.classList.remove('hidden');
+  const chans = w.channels && w.channels.length ? w.channels : Object.keys(CH).filter(k=>status.channels?.[k]);
+  el.innerHTML = `
+    <h2><span>${w.kind==='flight'?'✈️':'🏨'} ${esc(w.label)}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">
+        ${safeUrl(w.link)?`<a class="btn ghost" href="${esc(safeUrl(w.link))}" target="_blank" rel="noopener">Buka di Google ↗</a>`:''}
+        <button class="btn ghost" onclick="checkNow('${w.id}',this)">Cek sekarang</button>
+        <button class="btn ghost" onclick="toggleActive('${w.id}',${!w.active})">${w.active?'Hentikan pantauan':'Aktifkan lagi'}</button>
+        <button class="btn ghost danger" onclick="removeWatch('${w.id}')">Hapus</button>
+      </span></h2>
+    ${w.last_error?`<div class="msg err" style="margin:0 0 12px">Pengecekan terakhir gagal: ${esc(w.last_error)}</div>`:''}
+    <div class="stats">
+      <div class="stat"><span>Termurah sekarang</span><b>${fmtMoney(w.last_price,w.currency)}</b><span>${esc(w.last_source||'')}</span></div>
+      <div class="stat"><span>Terendah sejak dipantau</span><b class="down">${fmtMoney(w.lowest_price,w.currency)}</b><span>${fmtTime(w.lowest_at)}</span></div>
+      <div class="stat"><span>Tertinggi</span><b class="up">${fmtMoney(w.highest_price,w.currency)}</b><span>&nbsp;</span></div>
+      <div class="stat"><span>Dipantau sejak</span><b style="font-size:16px">${fmtTime(w.created_at)}</b><span>${w.checks_count||0}× dicek</span></div>
+    </div>
+    ${last&&last.note?`<div class="note">💡 ${esc(last.note)}</div>`:''}
+    <div class="chartbox">${ok.length?'<canvas id="chart"></canvas>':'<div class="empty">Belum ada data harga.</div>'}</div>
+    <h2 style="margin-top:8px">Harga per sumber (pengecekan terakhir ${fmtTime(last?.at)})</h2>
+    ${offersTable(last?.offers||[], w, w.kind==='hotel' && !w.property_token && (last?.offers||[]).some(o=>o.token))}
+    <div id="detail-links"></div>
+    <h2 style="margin-top:20px">Pengaturan reminder</h2>
+    <form id="rem-form" class="remind" style="margin-top:0">
+      <label class="check"><input type="checkbox" name="notify" ${w.notify?'checked':''}> 🔔 Kirim reminder saat harga turun</label>
+      <div class="grid" style="margin-top:12px">
+        <label>Target harga<input type="number" name="target_price" min="0" step="1000" value="${w.target_price||''}"></label>
+        <label>Minimal turun (%)<input type="number" name="drop_percent" min="0" step="0.5" value="${w.drop_percent||''}" placeholder="default ${status.drop_percent}"></label>
+        <label>Telegram chat ID<input name="telegram_chat_id" value="${esc(w.telegram_chat_id)}" placeholder="default"></label>
+        <label>No. WhatsApp<input name="whatsapp" value="${esc(w.whatsapp)}" placeholder="default"></label>
+        <label>Email<input name="email" value="${esc(w.email)}" placeholder="default"></label>
+      </div>
+      <div class="row" style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap">${Object.keys(CH).map(k=>`<label class="check"><input type="checkbox" name="ch_${k}" ${chans.includes(k)?'checked':''} ${status.channels?.[k]?'':'disabled'}> ${CH[k]}</label>`).join('')}</div>
+      <div class="actions"><button class="btn">Simpan</button><span id="rem-msg" class="hint"></span></div>
+    </form>
+    <h2 style="margin-top:20px">Riwayat pengecekan</h2>
+    <div class="scroll" style="max-height:320px;overflow-y:auto"><table><thead><tr><th>Waktu</th><th class="num">Termurah</th><th>Sumber</th><th class="num">vs sebelumnya</th></tr></thead><tbody>
+      ${hist.slice().reverse().slice(0,200).map((h,i,arr)=>{
+        if(h.error) return `<tr><td class="sub">${fmtTime(h.at)}</td><td colspan="3" class="sub" style="color:var(--up)">${esc(h.error)}</td></tr>`;
+        const prev = arr.slice(i+1).find(x=>!x.error && x.min_price); const d = pct(h.min_price, prev?.min_price);
+        return `<tr><td class="sub">${fmtTime(h.at)}</td><td class="num price">${fmtMoney(h.min_price,w.currency)}</td><td>${esc(h.min_source)}</td>
+          <td class="num">${d===null||Math.abs(d)<0.05?'<span class="sub">–</span>':`<span class="${d<0?'down':'up'}">${d<0?'▼':'▲'} ${Math.abs(d).toFixed(1)}%</span>`}</td></tr>`;}).join('') || '<tr><td colspan="4" class="empty">Belum ada.</td></tr>'}
+    </tbody></table></div>
+    ${alerts.length?`<h2 style="margin-top:20px">Reminder untuk pantauan ini</h2>${alertRows(alerts)}`:''}`;
+
+  $('#rem-form').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), g = k => (f.get(k)||'').toString().trim();
+    const body = {notify: !!f.get('notify'), target_price:+g('target_price')||0, drop_percent:+g('drop_percent')||0,
+      telegram_chat_id:g('telegram_chat_id'), whatsapp:g('whatsapp'), email:g('email'),
+      channels: Object.keys(CH).filter(k=>f.get('ch_'+k))};
+    try{ await api('PUT',`/api/watches/${id}`, body); $('#rem-msg').textContent = '✓ Tersimpan'; loadWatches(); }
+    catch(err){ $('#rem-msg').textContent = err.message; }
+  };
+  drawChart(ok, w);
+  linksBlock(w.id, 'detail-links');
+  if(scroll) el.scrollIntoView({behavior:'smooth', block:'start'});
+};
+
+const PALETTE = ['#2a78d6','#e08a1e','#8e44ad','#c0392b','#16a085','#7f8c8d'];
+function drawChart(hist, w){
+  if(chart){ chart.destroy(); chart = null; }
+  const cv = $('#chart'); if(!cv || !window.Chart) return;
+  const labels = hist.map(h => fmtTime(h.at));
+  const freq = {};
+  hist.forEach(h => (h.offers||[]).forEach(o => freq[o.source]=(freq[o.source]||0)+1));
+  const top = Object.keys(freq).sort((a,b)=>freq[b]-freq[a]).slice(0,6);
+  const ds = [{label:'Termurah', data:hist.map(h=>h.min_price), borderColor:'#0f5c4d', backgroundColor:'rgba(15,92,77,.08)', borderWidth:3, fill:true, tension:.25, pointRadius:hist.length>40?0:3}];
+  top.forEach((src,i) => ds.push({label:src, data:hist.map(h=>{const o=(h.offers||[]).filter(x=>x.source===src); return o.length?Math.min(...o.map(x=>x.price)):null;}),
+    borderColor:PALETTE[i%PALETTE.length], borderWidth:1.5, pointRadius:0, tension:.25, spanGaps:true, hidden: top.length>4 && i>=4}));
+  if(w.target_price) ds.push({label:'Target', data:hist.map(()=>w.target_price), borderColor:'#b26a00', borderDash:[6,4], borderWidth:1.5, pointRadius:0});
+  chart = new Chart(cv, {type:'line', data:{labels, datasets:ds}, options:{
+    responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+    plugins:{legend:{position:'bottom', labels:{boxWidth:12, usePointStyle:true}}, tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmtMoney(c.parsed.y,w.currency)}`}}},
+    scales:{y:{ticks:{callback:v=>new Intl.NumberFormat('id-ID',{notation:'compact'}).format(v)}}, x:{ticks:{maxTicksLimit:8}}}}});
+}
+
+window.toggleActive = async (id, active) => {
+  try{ await api('PUT',`/api/watches/${id}`, {active}); await loadWatches(); openDetail(id,false); }catch(err){ alert(err.message); }
+};
+window.removeWatch = async id => {
+  if(!confirm('Hapus pantauan ini beserta seluruh riwayat harganya?')) return;
+  await api('DELETE',`/api/watches/${id}`);
+  selected = null; history.replaceState(null,'',location.pathname); $('#detail').classList.add('hidden'); loadWatches();
+};
+
+// ---------- alerts ----------
+function alertRows(list, withLabel){
+  return `<div class="scroll"><table><tbody>${list.map(a=>`<tr>
+    <td class="sub">${fmtTime(a.at)}</td>${withLabel?`<td><a href="#${a.watch_id}" onclick="openDetail('${a.watch_id}');return false">${esc(a.label)}</a></td>`:''}
+    <td class="num price">${fmtMoney(a.price)}</td><td class="sub">${(a.reasons||[]).map(esc).join('<br>')}</td>
+    <td class="sub">${(a.sent||[]).map(c=>'✓ '+esc(CH[c]||c)).join(' ')}${(a.errors||[]).length?`<div style="color:var(--up)">${a.errors.map(esc).join('<br>')}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function loadAlerts(){
+  const list = await api('GET','/api/alerts');
+  $('#alerts').innerHTML = list.length ? alertRows(list,true).replace(/^<div class="scroll"><table><tbody>|<\/tbody><\/table><\/div>$/g,'')
+    : '<tr><td colspan="5" class="empty">Belum ada reminder. Aktifkan 🔔 saat mencari, nanti kabar harga turun muncul di sini.</td></tr>';
+}
+
+// ---------- start ----------
+(async () => {
+  try{ await loadStatus(); }catch(e){}
+  await loadWatches(); loadAlerts();
+  const id = location.hash.slice(1);
+  if(id && watches.some(w=>w.id===id)) openDetail(id);
+  setInterval(() => { loadWatches(); loadAlerts(); }, 60000);
+})();
+</script>
+</body>
+</html>

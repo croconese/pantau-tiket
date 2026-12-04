@@ -1,0 +1,10 @@
+# Konfigurasi berisi API key & token — jangan di-commit
+.env
+
+# Data pantauan & riwayat harga
+data/
+
+# Binary hasil build
+pantau-tiket
+pantau-tiket-*
+*.exe

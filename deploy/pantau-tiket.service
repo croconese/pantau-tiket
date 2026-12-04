@@ -1,0 +1,15 @@
+[Unit]
+Description=Pantau Tiket - pemantau harga tiket pesawat & hotel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pantau
+WorkingDirectory=/opt/pantau-tiket
+ExecStart=/opt/pantau-tiket/pantau-tiket -env /opt/pantau-tiket/.env serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
